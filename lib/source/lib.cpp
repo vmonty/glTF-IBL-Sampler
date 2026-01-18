@@ -4,6 +4,7 @@
 #include "STBImage.h"
 #include "FileHelper.h"
 #include "ktxImage.h"
+#include "DDSImage.h"
 #include <algorithm>
 #include <stdio.h>
 #include <math.h>
@@ -183,7 +184,7 @@ Result convertVkFormat(vkHelper& _vulkan, const VkCommandBuffer _commandBuffer, 
 	return Result::Success;
 }
 
-Result downloadCubemap(vkHelper& _vulkan, const VkImage _srcImage, const char* _outputPath, const VkImageLayout inputImageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)
+Result downloadCubemap(vkHelper& _vulkan, const VkImage _srcImage, const char* _outputPath, const VkImageLayout inputImageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, FileFormat _fileFormat = FileFormat::KTX2)
 {
 	const VkImageCreateInfo* pInfo = _vulkan.getCreateInfo(_srcImage);
 	if (pInfo == nullptr)
@@ -292,6 +293,66 @@ Result downloadCubemap(vkHelper& _vulkan, const VkImage _srcImage, const char* _
 
 	// Image is copied to buffer
 	// Now map buffer and copy to ram
+	if (_fileFormat == FileFormat::DDS)
+	{
+		// Convert Vulkan format to DXGI format
+		DXGI_FORMAT dxgiFormat = DXGI_FORMAT_UNKNOWN;
+		switch (cubeMapFormat)
+		{
+			case VK_FORMAT_R8G8B8A8_UNORM:
+				dxgiFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
+				break;
+			case VK_FORMAT_R16G16B16A16_SFLOAT:
+				dxgiFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
+				break;
+			case VK_FORMAT_R32G32B32A32_SFLOAT:
+				dxgiFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
+				break;
+			default:
+				dxgiFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
+				break;
+		}
+
+		DDSImage ddsImage(cubeMapSideLength, cubeMapSideLength, dxgiFormat, mipLevels, true);
+
+		std::vector<uint8_t> imageData;
+		uint32_t currentSideLength = cubeMapSideLength;
+
+		for (uint32_t level = 0; level < mipLevels; level++)
+		{
+			const size_t imageByteSize = (size_t)currentSideLength * (size_t)currentSideLength * (size_t)cubeMapFormatByteSize;
+			imageData.resize(imageByteSize);
+
+			Faces& faces = stagingBuffer[level];
+
+			for (uint32_t face = 0; face < 6u; face++)
+			{
+				if (_vulkan.readBufferData(faces[face], imageData.data(), imageByteSize) != VK_SUCCESS)
+				{
+					return Result::VulkanError;
+				}
+
+				res = ddsImage.writeFace(imageData, face, level);
+
+				if (res != Result::Success)
+				{
+					return res;
+				}
+
+				_vulkan.destroyBuffer(faces[face]);
+			}
+
+			currentSideLength = currentSideLength >> 1;
+		}
+
+		res = ddsImage.save(_outputPath);
+		if (res != Result::Success)
+		{
+			printf("Could not save DDS to path %s \n", _outputPath);
+			return res;
+		}
+	}
+	else
 	{
 		KtxImage ktxImage(cubeMapSideLength, cubeMapSideLength, cubeMapFormat, mipLevels, true);
 
@@ -680,7 +741,7 @@ Result panoramaToCubemap(vkHelper& _vulkan, const VkCommandBuffer _commandBuffer
 } // !IBLLib
 
 
-IBLLib::Result IBLLib::sample(const char* _inputPath, const char* _outputPathCubeMap, const char* _outputPathLUT, Distribution _distribution, unsigned int _cubemapResolution, unsigned int _mipmapCount, unsigned int _sampleCount, OutputFormat _targetFormat, float _lodBias, bool _debugOutput)
+IBLLib::Result IBLLib::sample(const char* _inputPath, const char* _outputPathCubeMap, const char* _outputPathLUT, Distribution _distribution, unsigned int _cubemapResolution, unsigned int _mipmapCount, unsigned int _sampleCount, OutputFormat _targetFormat, float _lodBias, bool _debugOutput, FileFormat _fileFormat)
 {
 	const VkFormat cubeMapFormat = VK_FORMAT_R32G32B32A32_SFLOAT;
 	const VkFormat LUTFormat = VK_FORMAT_R8G8B8A8_UNORM;
@@ -1031,7 +1092,7 @@ IBLLib::Result IBLLib::sample(const char* _inputPath, const char* _outputPathCub
 		return Result::VulkanError;
 	}
 
-	if (downloadCubemap(vulkan, convertedCubeMap, _outputPathCubeMap, currentCubeMapImageLayout) != VK_SUCCESS)
+	if (downloadCubemap(vulkan, convertedCubeMap, _outputPathCubeMap, currentCubeMapImageLayout, _fileFormat) != VK_SUCCESS)
 	{
 		printf("Failed to download Image \n");
 		return Result::VulkanError;

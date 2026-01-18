@@ -17,9 +17,11 @@ int main(int argc, char* argv[])
 	Distribution distribution = Distribution::GGX;
 	float lodBias = 0.0f;
 	bool enableDebugOutput = false;
+	FileFormat fileFormat = FileFormat::KTX2;
 
 	const char* targetFormatString = "R16G16B16A16_SFLOAT";
 	const char* distributionString = "GGX";
+	const char* fileFormatString = "KTX2";
 
 	if (argc == 1 ||
 		strcmp(argv[1], "-h") == 0 ||
@@ -35,6 +37,7 @@ int main(int argc, char* argv[])
 		printf("-mipLevelCount: number of mip levels of specular cube map. If omitted, an optimal mipmap level is chosen, based on the input panorama's resolution.\n");
 		printf("-cubeMapResolution: resolution of output cube map.  If omitted, an optimal resolution is chosen, based on the input panorama's resolution.\n");
 		printf("-targetFormat: specify output texture format (R8G8B8A8_UNORM, R16G16B16A16_SFLOAT, R32G32B32A32_SFLOAT)  \n");
+		printf("-fileFormat: specify output file format (KTX2, DDS) (default = KTX2)  \n");
 		printf("-lodBias: level of detail bias applied to filtering (default = 0) \n");
 
 
@@ -102,6 +105,19 @@ int main(int argc, char* argv[])
 				distribution = Distribution::Charlie;
 			}
 		}
+		else if (strcmp(argv[i], "-fileFormat") == 0)
+		{
+			fileFormatString = nextArg;
+
+			if (strcmp(fileFormatString, "KTX2") == 0)
+			{
+				fileFormat = FileFormat::KTX2;
+			}
+			else if (strcmp(fileFormatString, "DDS") == 0)
+			{
+				fileFormat = FileFormat::DDS;
+			}
+		}
 		else if (strcmp(argv[i], "-lodBias") == 0)
 		{
 			lodBias = atof(nextArg);
@@ -144,11 +160,12 @@ int main(int argc, char* argv[])
 	printf("sampleCount set to %d \n", sampleCount);
 	printf("mipLevelCount set to %d \n", mipLevelCount);
 	printf("targetFormat set to %s\n", targetFormatString);
+	printf("fileFormat set to %s\n", fileFormatString);
 	printf("distribution set to %s\n", distributionString);
 	printf("lodBias set to %f \n", lodBias);
 	printf("debug flag is set to %s\n", enableDebugOutput ? "True" : "False");
 
-	Result res = sample(pathIn, pathOutCubeMap, pathOutLUT, distribution, cubeMapResolution, mipLevelCount, sampleCount, targetFormat, lodBias, enableDebugOutput);
+	Result res = sample(pathIn, pathOutCubeMap, pathOutLUT, distribution, cubeMapResolution, mipLevelCount, sampleCount, targetFormat, lodBias, enableDebugOutput, fileFormat);
 
 	if (res != Result::Success)
 	{

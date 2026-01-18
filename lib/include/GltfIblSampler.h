@@ -10,6 +10,12 @@ namespace IBLLib
 		R32G32B32A32_SFLOAT = 109
 	};
 
+	enum class FileFormat
+	{
+		KTX2 = 0,
+		DDS = 1
+	};
+
 	enum class Distribution : unsigned int 
 	{
 		Lambertian = 0,
@@ -17,5 +23,5 @@ namespace IBLLib
 		Charlie = 2
 	};
 
-	Result sample(const char* _inputPath, const char* _outputPathCubeMap, const char* _outputPathLUT, Distribution _distribution, unsigned int  _cubemapResolution, unsigned int _mipmapCount, unsigned int _sampleCount, OutputFormat _targetFormat, float _lodBias, bool _debugOutput);
+	Result sample(const char* _inputPath, const char* _outputPathCubeMap, const char* _outputPathLUT, Distribution _distribution, unsigned int  _cubemapResolution, unsigned int _mipmapCount, unsigned int _sampleCount, OutputFormat _targetFormat, float _lodBias, bool _debugOutput, FileFormat _fileFormat = FileFormat::KTX2);
 } // !IBLLib
